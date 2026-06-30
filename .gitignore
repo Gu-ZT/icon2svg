@@ -13,3 +13,4 @@ yarn-error.log*
 input/
 output/
 .claude/
+dist/
