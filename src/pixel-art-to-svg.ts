@@ -78,6 +78,68 @@ function validatePixelGrid(grid: PixelGrid): void {
   }
 }
 
+function findRectangle(
+  grid: PixelGrid,
+  covered: boolean[][],
+  startRow: number,
+  startColumn: number,
+  columns: number
+): { height: number; pixel: PixelColor; width: number } {
+  const pixel = grid[startRow][startColumn]
+
+  if (pixel === null) {
+    throw new Error('Cannot build a rectangle from a transparent pixel')
+  }
+
+  let width = 1
+
+  while (
+    startColumn + width < columns &&
+    !covered[startRow][startColumn + width] &&
+    pixelsMatch(pixel, grid[startRow][startColumn + width])
+  ) {
+    width += 1
+  }
+
+  let height = 1
+
+  while (startRow + height < grid.length) {
+    let canExtend = true
+
+    for (let offset = 0; offset < width; offset += 1) {
+      if (
+        covered[startRow + height][startColumn + offset] ||
+        !pixelsMatch(pixel, grid[startRow + height][startColumn + offset])
+      ) {
+        canExtend = false
+        break
+      }
+    }
+
+    if (!canExtend) {
+      break
+    }
+
+    height += 1
+  }
+
+  return { height, pixel, width }
+}
+
+function markRectangleCovered(
+  covered: boolean[][],
+  startRow: number,
+  startColumn: number,
+  width: number,
+  height: number
+): void {
+  for (let rowOffset = 0; rowOffset < height; rowOffset += 1) {
+    for (let columnOffset = 0; columnOffset < width; columnOffset += 1) {
+      covered[startRow + rowOffset][startColumn + columnOffset] = true
+    }
+  }
+}
+
 export function pixelArtToSvg(grid: PixelGrid, options: PixelArtToSvgOptions = {}): string {
   validatePixelGrid(grid)
 
@@ -94,35 +156,32 @@ export function pixelArtToSvg(grid: PixelGrid, options: PixelArtToSvgOptions = {
   const parts: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" shape-rendering="crispEdges">`,
   ]
+  const covered = Array.from({ length: rows }, () => Array(columns).fill(false))
 
   if (options.backgroundColor) {
     parts.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="${escapeXml(options.backgroundColor)}" />`)
   }
 
   for (let rowIndex = 0; rowIndex < rows; rowIndex += 1) {
-    let columnIndex = 0
-
-    while (columnIndex < columns) {
+    for (let columnIndex = 0; columnIndex < columns; columnIndex += 1) {
       const pixel = grid[rowIndex][columnIndex]
 
-      if (pixel === null) {
-        columnIndex += 1
+      if (pixel === null || covered[rowIndex][columnIndex]) {
         continue
       }
 
-      const runStart = columnIndex
+      const rectangle = findRectangle(grid, covered, rowIndex, columnIndex, columns)
 
-      while (columnIndex + 1 < columns && pixelsMatch(pixel, grid[rowIndex][columnIndex + 1])) {
-        columnIndex += 1
-      }
-
-      const runLength = columnIndex - runStart + 1
-
+      markRectangleCovered(covered, rowIndex, columnIndex, rectangle.width, rectangle.height)
       parts.push(
-        buildRect(runStart * pixelSize, rowIndex * pixelSize, runLength * pixelSize, pixelSize, pixel)
+        buildRect(
+          columnIndex * pixelSize,
+          rowIndex * pixelSize,
+          rectangle.width * pixelSize,
+          rectangle.height * pixelSize,
+          rectangle.pixel
+        )
       )
-
-      columnIndex += 1
     }
   }
 
