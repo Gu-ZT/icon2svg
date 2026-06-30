@@ -1,5 +1,9 @@
-export type PixelColor = string | null
-export type PixelGrid = PixelColor[][]
+export interface PixelColor {
+  fill: string
+  opacity?: number
+}
+
+export type PixelGrid = (PixelColor | null)[][]
 
 export interface PixelArtToSvgOptions {
   pixelSize?: number
@@ -14,8 +18,14 @@ function escapeXml(value: string): string {
     .replace(/>/g, '&gt;')
 }
 
-function buildRect(x: number, y: number, size: number, fill: string): string {
-  return `<rect x="${x}" y="${y}" width="${size}" height="${size}" fill="${escapeXml(fill)}" />`
+function buildRect(x: number, y: number, size: number, pixel: PixelColor): string {
+  const attributes = [`x="${x}"`, `y="${y}"`, `width="${size}"`, `height="${size}"`, `fill="${escapeXml(pixel.fill)}"`]
+
+  if (pixel.opacity !== undefined && pixel.opacity < 1) {
+    attributes.push(`fill-opacity="${pixel.opacity}"`)
+  }
+
+  return `<rect ${attributes.join(' ')} />`
 }
 
 function validatePixelGrid(grid: PixelGrid): void {
@@ -39,8 +49,22 @@ function validatePixelGrid(grid: PixelGrid): void {
     }
 
     for (const pixel of row) {
-      if (pixel !== null && typeof pixel !== 'string') {
-        throw new Error('Each pixel must be a string color or null')
+      if (pixel === null) {
+        continue
+      }
+
+      if (typeof pixel !== 'object' || pixel === null) {
+        throw new Error('Each pixel must be an object with a fill string or null')
+      }
+
+      if (typeof pixel.fill !== 'string') {
+        throw new Error('Each pixel fill must be a string')
+      }
+
+      if (pixel.opacity !== undefined) {
+        if (typeof pixel.opacity !== 'number' || pixel.opacity < 0 || pixel.opacity > 1) {
+          throw new Error('Each pixel opacity must be a number between 0 and 1')
+        }
       }
     }
   }
@@ -69,13 +93,13 @@ export function pixelArtToSvg(grid: PixelGrid, options: PixelArtToSvgOptions = {
 
   for (let rowIndex = 0; rowIndex < rows; rowIndex += 1) {
     for (let columnIndex = 0; columnIndex < columns; columnIndex += 1) {
-      const color = grid[rowIndex][columnIndex]
+      const pixel = grid[rowIndex][columnIndex]
 
-      if (color === null) {
+      if (pixel === null) {
         continue
       }
 
-      parts.push(buildRect(columnIndex * pixelSize, rowIndex * pixelSize, pixelSize, color))
+      parts.push(buildRect(columnIndex * pixelSize, rowIndex * pixelSize, pixelSize, pixel))
     }
   }
 

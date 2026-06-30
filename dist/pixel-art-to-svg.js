@@ -8,8 +8,12 @@ function escapeXml(value) {
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
 }
-function buildRect(x, y, size, fill) {
-    return `<rect x="${x}" y="${y}" width="${size}" height="${size}" fill="${escapeXml(fill)}" />`;
+function buildRect(x, y, size, pixel) {
+    const attributes = [`x="${x}"`, `y="${y}"`, `width="${size}"`, `height="${size}"`, `fill="${escapeXml(pixel.fill)}"`];
+    if (pixel.opacity !== undefined && pixel.opacity < 1) {
+        attributes.push(`fill-opacity="${pixel.opacity}"`);
+    }
+    return `<rect ${attributes.join(' ')} />`;
 }
 function validatePixelGrid(grid) {
     var _a, _b;
@@ -28,8 +32,19 @@ function validatePixelGrid(grid) {
             throw new Error('All pixel rows must have the same length');
         }
         for (const pixel of row) {
-            if (pixel !== null && typeof pixel !== 'string') {
-                throw new Error('Each pixel must be a string color or null');
+            if (pixel === null) {
+                continue;
+            }
+            if (typeof pixel !== 'object' || pixel === null) {
+                throw new Error('Each pixel must be an object with a fill string or null');
+            }
+            if (typeof pixel.fill !== 'string') {
+                throw new Error('Each pixel fill must be a string');
+            }
+            if (pixel.opacity !== undefined) {
+                if (typeof pixel.opacity !== 'number' || pixel.opacity < 0 || pixel.opacity > 1) {
+                    throw new Error('Each pixel opacity must be a number between 0 and 1');
+                }
             }
         }
     }
@@ -53,11 +68,11 @@ function pixelArtToSvg(grid, options = {}) {
     }
     for (let rowIndex = 0; rowIndex < rows; rowIndex += 1) {
         for (let columnIndex = 0; columnIndex < columns; columnIndex += 1) {
-            const color = grid[rowIndex][columnIndex];
-            if (color === null) {
+            const pixel = grid[rowIndex][columnIndex];
+            if (pixel === null) {
                 continue;
             }
-            parts.push(buildRect(columnIndex * pixelSize, rowIndex * pixelSize, pixelSize, color));
+            parts.push(buildRect(columnIndex * pixelSize, rowIndex * pixelSize, pixelSize, pixel));
         }
     }
     parts.push('</svg>');

@@ -25,6 +25,9 @@ function rgbaToHex(red, green, blue) {
         .toString(16)
         .padStart(2, '0')}${blue.toString(16).padStart(2, '0')}`;
 }
+function alphaToOpacity(alpha) {
+    return Number((alpha / 255).toFixed(3));
+}
 function pngToPixelGrid(png) {
     const grid = [];
     for (let y = 0; y < png.height; y += 1) {
@@ -36,7 +39,13 @@ function pngToPixelGrid(png) {
                 row.push(null);
                 continue;
             }
-            row.push(rgbaToHex(png.data[offset], png.data[offset + 1], png.data[offset + 2]));
+            const pixel = {
+                fill: rgbaToHex(png.data[offset], png.data[offset + 1], png.data[offset + 2]),
+            };
+            if (alpha < 255) {
+                pixel.opacity = alphaToOpacity(alpha);
+            }
+            row.push(pixel);
         }
         grid.push(row);
     }

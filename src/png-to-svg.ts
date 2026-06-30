@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { PNG } from 'pngjs'
-import { pixelArtToSvg, type PixelGrid } from './pixel-art-to-svg'
+import { pixelArtToSvg, type PixelColor, type PixelGrid } from './pixel-art-to-svg'
 
 function rgbaToHex(red: number, green: number, blue: number): string {
   return `#${red.toString(16).padStart(2, '0')}${green
@@ -9,11 +9,15 @@ function rgbaToHex(red: number, green: number, blue: number): string {
     .padStart(2, '0')}${blue.toString(16).padStart(2, '0')}`
 }
 
+function alphaToOpacity(alpha: number): number {
+  return Number((alpha / 255).toFixed(3))
+}
+
 export function pngToPixelGrid(png: PNG): PixelGrid {
   const grid: PixelGrid = []
 
   for (let y = 0; y < png.height; y += 1) {
-    const row = []
+    const row: Array<PixelColor | null> = []
 
     for (let x = 0; x < png.width; x += 1) {
       const offset = (png.width * y + x) * 4
@@ -24,7 +28,15 @@ export function pngToPixelGrid(png: PNG): PixelGrid {
         continue
       }
 
-      row.push(rgbaToHex(png.data[offset], png.data[offset + 1], png.data[offset + 2]))
+      const pixel: PixelColor = {
+        fill: rgbaToHex(png.data[offset], png.data[offset + 1], png.data[offset + 2]),
+      }
+
+      if (alpha < 255) {
+        pixel.opacity = alphaToOpacity(alpha)
+      }
+
+      row.push(pixel)
     }
 
     grid.push(row)
