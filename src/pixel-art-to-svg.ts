@@ -18,14 +18,22 @@ function escapeXml(value: string): string {
     .replace(/>/g, '&gt;')
 }
 
-function buildRect(x: number, y: number, size: number, pixel: PixelColor): string {
-  const attributes = [`x="${x}"`, `y="${y}"`, `width="${size}"`, `height="${size}"`, `fill="${escapeXml(pixel.fill)}"`]
+function buildRect(x: number, y: number, width: number, height: number, pixel: PixelColor): string {
+  const attributes = [`x="${x}"`, `y="${y}"`, `width="${width}"`, `height="${height}"`, `fill="${escapeXml(pixel.fill)}"`]
 
   if (pixel.opacity !== undefined && pixel.opacity < 1) {
     attributes.push(`fill-opacity="${pixel.opacity}"`)
   }
 
   return `<rect ${attributes.join(' ')} />`
+}
+
+function pixelsMatch(left: PixelColor | null, right: PixelColor | null): boolean {
+  if (left === null || right === null) {
+    return false
+  }
+
+  return left.fill === right.fill && left.opacity === right.opacity
 }
 
 function validatePixelGrid(grid: PixelGrid): void {
@@ -92,14 +100,29 @@ export function pixelArtToSvg(grid: PixelGrid, options: PixelArtToSvgOptions = {
   }
 
   for (let rowIndex = 0; rowIndex < rows; rowIndex += 1) {
-    for (let columnIndex = 0; columnIndex < columns; columnIndex += 1) {
+    let columnIndex = 0
+
+    while (columnIndex < columns) {
       const pixel = grid[rowIndex][columnIndex]
 
       if (pixel === null) {
+        columnIndex += 1
         continue
       }
 
-      parts.push(buildRect(columnIndex * pixelSize, rowIndex * pixelSize, pixelSize, pixel))
+      const runStart = columnIndex
+
+      while (columnIndex + 1 < columns && pixelsMatch(pixel, grid[rowIndex][columnIndex + 1])) {
+        columnIndex += 1
+      }
+
+      const runLength = columnIndex - runStart + 1
+
+      parts.push(
+        buildRect(runStart * pixelSize, rowIndex * pixelSize, runLength * pixelSize, pixelSize, pixel)
+      )
+
+      columnIndex += 1
     }
   }
 
